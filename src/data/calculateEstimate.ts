@@ -1,9 +1,3 @@
-// =======================================================
-// calculateEstimate.ts
-// PART - 1
-// (Replace everything from the top of the file up to the
-// line before "// TOTAL")
-// =======================================================
 
 // ===============================
 // PRICE
@@ -134,6 +128,78 @@ const LUXURY = {
 };
 
 // ===============================
+// HOUSE TYPE NORMALIZATION
+// ===============================
+
+export function normalizeHouseType(
+  ...types: Array<string | null | undefined>
+): "rcc" | "tinshade" | "luxury" {
+  const normalizedTypes = types
+    .filter((type): type is string => typeof type === "string")
+    .map((type) =>
+      type
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "")
+    )
+    .filter(Boolean);
+
+  // Luxury aliases:
+  // luxury
+  // Luxury House
+  // luxury-house
+  // luxury_house
+  // Luxury Villa
+  // 1 Tola Luxury
+  // 2 Tola Luxury House
+  if (
+    normalizedTypes.some((type) =>
+      type.includes("luxury")
+    )
+  ) {
+    return "luxury";
+  }
+
+  // Tin Shade aliases:
+  // tinshade
+  // Tin Shade
+  // tin-shade
+  // tin_shade
+  // Tin Shade House
+  // 1 Tola Tin Shade
+  // 2 Tola Tin Shade House
+  if (
+    normalizedTypes.some(
+      (type) =>
+        type.includes("tinshade") ||
+        type.includes("tinroof") ||
+        type.includes("metalroof")
+    )
+  ) {
+    return "tinshade";
+  }
+
+  // RCC aliases:
+  // rcc
+  // RCC House
+  // 1 Tola RCC
+  // 2 Tola RCC House
+  // 3 Tola RCC House
+  if (
+    normalizedTypes.some(
+      (type) =>
+        type.includes("rcc") ||
+        type.includes("reinforcedcementconcrete")
+    )
+  ) {
+    return "rcc";
+  }
+
+  // Preserve the previous default behavior.
+  return "rcc";
+}
+
+// ===============================
 // HELPER
 // ===============================
 
@@ -156,15 +222,17 @@ export function calculateEstimate(
   floor: number,
   type: string = "rcc"
 ) {
-
   const area = Math.ceil(length * width);
+
+  // Normalize all supported category names.
+  // Floor count is NOT part of category calculation.
+  const houseType = normalizeHouseType(type);
 
   // ====================================
   // TIN SHADE
   // ====================================
 
-  if (type === "tinshade") {
-
+  if (houseType === "tinshade") {
     const ratio = area / TIN.baseArea;
 
     const rodKg = TIN.rodKg * ratio;
@@ -241,8 +309,7 @@ export function calculateEstimate(
   // LUXURY
   // ====================================
 
-  if (type === "luxury") {
-
+  if (houseType === "luxury") {
     const totalArea = area * floor;
 
     const ratio = totalArea / LUXURY.baseArea;
@@ -286,7 +353,8 @@ export function calculateEstimate(
       materialTotal +
       otherTotal;
 
-    return {      area,
+    return {
+      area,
 
       rod,
       rodKg,
@@ -308,6 +376,8 @@ export function calculateEstimate(
       electrical,
       paint,
       hidden,
+
+      woodTin: undefined,
 
       otherTotal,
 
@@ -400,7 +470,9 @@ export function calculateEstimate(
 
   const grandTotal =
     materialTotal +
-    otherTotal;  // ====================================
+    otherTotal;
+
+  // ====================================
   // RETURN
   // ====================================
 

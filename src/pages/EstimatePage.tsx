@@ -1,13 +1,16 @@
+
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 
 import translations from "../data/translations";
-import { calculateEstimate } from "../data/calculateEstimate";
+import {
+  calculateEstimate,
+  normalizeHouseType,
+} from "../data/calculateEstimate";
 import { currency } from "../data/currency";
 
 import { getHouse, saveHouse } from "../data/houseCache";
 import { Helmet } from "react-helmet-async";
-import { useLocation } from "react-router-dom";
 import RelatedHouses from "../components/RelatedHouses";
 
 import "../styles/house-details.css";
@@ -268,8 +271,7 @@ const localeByLanguage: Record<Language, string> = {
 
 function EstimatePage({ language }: EstimatePageProps) {
   const navigate = useNavigate();
-
-const location = useLocation();
+  const location = useLocation();
 
   const { id } = useParams<{ folder: string; id: string }>();
 
@@ -279,6 +281,13 @@ const location = useLocation();
   const t = estimateTranslations[language];
   const currentCurrency = currency[language];
   const numericId = Number(id);
+
+  // Detect category using both houseType and folder.
+  // Floor count remains separate in house.complete.
+  const houseType = normalizeHouseType(
+    house?.houseType,
+    house?.folder
+  );
 
   useEffect(() => {
     let ignore = false;
@@ -327,38 +336,37 @@ const location = useLocation();
     };
   }, [id, numericId]);
 
-const image3dInfo: any =
-  house?.images?.find((img: any) => img.type === "3d");
+  const image3dInfo: any =
+    house?.images?.find((img: any) => img.type === "3d");
 
-const image3d =
-  image3dInfo?.image || "";
+  const image3d =
+    image3dInfo?.image || "";
 
-const pageTitle =
-  image3dInfo?.imageTitle ||
-  house?.title ||
-  "House Estimate";
+  const pageTitle =
+    image3dInfo?.imageTitle ||
+    house?.title ||
+    "House Estimate";
 
-const imageAlt =
-  image3dInfo?.altText ||
-  house?.title ||
-  "";
+  const imageAlt =
+    image3dInfo?.altText ||
+    house?.title ||
+    "";
 
-const metaDescription =
-  image3dInfo?.description ||
-  imageAlt ||
-  pageTitle;
+  const metaDescription =
+    image3dInfo?.description ||
+    imageAlt ||
+    pageTitle;
 
-const imageKeywords =
-  image3dInfo?.keywords || [];
+  const imageKeywords =
+    image3dInfo?.keywords || [];
 
-const keywords =
-  imageKeywords.length > 0
-    ? imageKeywords.join(", ")
-    : "house estimate, construction cost, building estimate";
+  const keywords =
+    imageKeywords.length > 0
+      ? imageKeywords.join(", ")
+      : "house estimate, construction cost, building estimate";
 
-const canonicalUrl =
-  `https://housedgn.com${location.pathname}`;
-
+  const canonicalUrl =
+    `https://housedgn.com${location.pathname}`;
 
   const estimate = useMemo(() => {
     if (!house) {
@@ -370,9 +378,9 @@ const canonicalUrl =
       house.width,
       house.foundation,
       house.complete,
-      house.houseType
+      houseType
     );
-  }, [house]);
+  }, [house, houseType]);
 
   const formatNumber = (
     value: number,
@@ -382,24 +390,25 @@ const canonicalUrl =
       maximumFractionDigits,
     }).format(Number.isFinite(value) ? value : 0);
   };
-function openVideo() {
-  if (!house) return;
 
-  const story =
-    house.folder === "tinshade"
-      ? "tin-shade"
-      : house.folder;
+  function openVideo() {
+    if (!house) return;
 
-  const slug = (house.title || "house")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+    const story =
+      house.folder === "tinshade"
+        ? "tin-shade"
+        : house.folder;
 
-  navigate(`/video/${story}/${slug}/${house.id}`);
-}
+    const slug = (house.title || "house")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    navigate(`/video/${story}/${slug}/${house.id}`);
+  }
+
   const formatCurrency = (bdtAmount: number): string => {
     const convertedAmount = bdtAmount / currentCurrency.rate;
-    
 
     const formattedAmount = new Intl.NumberFormat(
       localeByLanguage[language],
@@ -413,8 +422,6 @@ function openVideo() {
       : `${currentCurrency.symbol}${formattedAmount}`;
   };
 
-  
-
   if (loading) {
     return (
       <main
@@ -422,7 +429,6 @@ function openVideo() {
         dir={language === "ar" ? "rtl" : "ltr"}
       >
         <div className="estimate-home-button">
-         
         </div>
         <h2 className="estimate-title">{t.loading}</h2>
       </main>
@@ -436,7 +442,6 @@ function openVideo() {
         dir={language === "ar" ? "rtl" : "ltr"}
       >
         <div className="estimate-home-button">
-         
         </div>
         <h2 className="estimate-title">{t.houseNotFound}</h2>
       </main>
@@ -447,330 +452,326 @@ function openVideo() {
   const totalArea = area * house.complete;
 
   const houseCostText =
-    house.houseType === "luxury"
+    houseType === "luxury"
       ? t.luxuryHouseCost
-      : house.houseType === "tinshade"
+      : houseType === "tinshade"
         ? t.tinshadeHouseCost
         : t.houseCost;
 
   return (
-  <>
-    <Helmet>
-      <title>{pageTitle}</title>
+    <>
+      <Helmet>
+        <title>{pageTitle}</title>
 
-      <meta
-        name="description"
-        content={metaDescription}
-      />
+        <meta
+          name="description"
+          content={metaDescription}
+        />
 
-      <meta
-        name="keywords"
-        content={keywords}
-      />
+        <meta
+          name="keywords"
+          content={keywords}
+        />
 
-      <link
-        rel="canonical"
-        href={canonicalUrl}
-      />
+        <link
+          rel="canonical"
+          href={canonicalUrl}
+        />
 
-      <meta
-        property="og:title"
-        content={pageTitle}
-      />
+        <meta
+          property="og:title"
+          content={pageTitle}
+        />
 
-      <meta
-        property="og:description"
-        content={metaDescription}
-      />
+        <meta
+          property="og:description"
+          content={metaDescription}
+        />
 
-      <meta
-        property="og:image"
-        content={image3d}
-      />
+        <meta
+          property="og:image"
+          content={image3d}
+        />
 
-      <meta
-        property="og:url"
-        content={canonicalUrl}
-      />
+        <meta
+          property="og:url"
+          content={canonicalUrl}
+        />
 
-      <meta
-        property="og:type"
-        content="website"
-      />
+        <meta
+          property="og:type"
+          content="website"
+        />
 
-      <meta
-        property="twitter:card"
-        content="summary_large_image"
-      />
+        <meta
+          property="twitter:card"
+          content="summary_large_image"
+        />
 
-      <meta
-        property="twitter:title"
-        content={pageTitle}
-      />
+        <meta
+          property="twitter:title"
+          content={pageTitle}
+        />
 
-      <meta
-        property="twitter:description"
-        content={metaDescription}
-      />
+        <meta
+          property="twitter:description"
+          content={metaDescription}
+        />
 
-      <meta
-        property="twitter:image"
-        content={image3d}
-      />
+        <meta
+          property="twitter:image"
+          content={image3d}
+        />
 
-      <script type="application/ld+json">
-        {JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "Product",
-          name: pageTitle,
-          description: metaDescription,
-          image: image3d,
-          url: canonicalUrl,
-          keywords,
-        })}
-      </script>
-    </Helmet>
+        <script type="application/ld+json">
+          {JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: pageTitle,
+            description: metaDescription,
+            image: image3d,
+            url: canonicalUrl,
+            keywords,
+          })}
+        </script>
+      </Helmet>
 
-    <main
+      <main
+        className="estimate-container"
+        dir={language === "ar" ? "rtl" : "ltr"}
+      >
+        <div className="estimate-home-button">
+        </div>
 
+        <h1 className="estimate-title">💰 {t.estimate}</h1>
 
-      className="estimate-container"
-      dir={language === "ar" ? "rtl" : "ltr"}
-    >
-      <div className="estimate-home-button">
-       
-      </div>
+        <section className="estimate-card">
+          <p>🏠 {houseCostText}</p>
 
-      <h1 className="estimate-title">💰 {t.estimate}</h1>
-
-      <section className="estimate-card">
-        <p>🏠 {houseCostText}</p>
-
-        <p>
-          <b>
-            {formatNumber(house.length)} × {formatNumber(house.width)}{" "}
-            {t.feet} = {formatNumber(area)} SFT
-          </b>
-        </p>
-
-        <p>
-          <b>
-            {formatNumber(house.complete)} {t.floor} ={" "}
-            {formatNumber(totalArea)} SFT {t.totalFloorArea}
-          </b>
-        </p>
-
-        {house.houseType !== "tinshade" && (
           <p>
             <b>
-              {t.foundationInfo(house.foundation, house.complete)}
+              {formatNumber(house.length)} × {formatNumber(house.width)}{" "}
+              {t.feet} = {formatNumber(area)} SFT
             </b>
           </p>
-        )}
 
-        <h2 className="estimate-section-title blue">
-          🧱 {t.materials}
-        </h2>
+          <p>
+            <b>
+              {formatNumber(house.complete)} {t.floor} ={" "}
+              {formatNumber(totalArea)} SFT {t.totalFloorArea}
+            </b>
+          </p>
 
-        <p>
-          <b>
-            {t.rodNeeded} = {formatNumber(estimate.rod, 2)} {t.ton} (
-            {formatNumber(Math.round(estimate.rodKg ?? estimate.rod * 1000))}{" "}
-            {t.kg}), {t.cost} = {formatCurrency(estimate.rodCost)}
-          </b>
-        </p>
-
-        <p>
-          <b>
-            {t.brickNeeded} = {formatNumber(Math.round(estimate.brick))}{" "}
-            {t.pieces}, {t.cost} = {formatCurrency(estimate.brickCost)}
-          </b>
-        </p>
-
-        <p>
-          <b>
-            {t.cementNeeded} = {formatNumber(estimate.cement, 2)} {t.bags},{" "}
-            {t.cost} = {formatCurrency(estimate.cementCost)}
-          </b>
-        </p>
-
-        <p>
-          <b>
-            {t.sandNeeded} = {formatNumber(Math.round(estimate.sand))}{" "}
-            {t.cft}, {t.cost} = {formatCurrency(estimate.sandCost)}
-          </b>
-        </p>
-
-        {house.houseType === "tinshade" &&
-          estimate.woodTin !== undefined && (
+          {houseType !== "tinshade" && (
             <p>
               <b>
-                {t.woodTin} = {formatCurrency(estimate.woodTin)}
+                {t.foundationInfo(house.foundation, house.complete)}
               </b>
             </p>
           )}
 
-        <p>
-          <b>
-            {t.labour} = {formatCurrency(estimate.labour)}
-          </b>
-        </p>
+          <h2 className="estimate-section-title blue">
+            🧱 {t.materials}
+          </h2>
 
-        <h3 className="estimate-subtotal">
-          {t.materialTotal} = {formatCurrency(estimate.materialTotal)}
-        </h3>
+          <p>
+            <b>
+              {t.rodNeeded} = {formatNumber(estimate.rod, 2)} {t.ton} (
+              {formatNumber(Math.round(estimate.rodKg ?? estimate.rod * 1000))}{" "}
+              {t.kg}), {t.cost} = {formatCurrency(estimate.rodCost)}
+            </b>
+          </p>
 
-        <hr />
+          <p>
+            <b>
+              {t.brickNeeded} = {formatNumber(Math.round(estimate.brick))}{" "}
+              {t.pieces}, {t.cost} = {formatCurrency(estimate.brickCost)}
+            </b>
+          </p>
 
-        <h2 className="estimate-section-title green">
-          💼 {t.otherCost}
-        </h2>
+          <p>
+            <b>
+              {t.cementNeeded} = {formatNumber(estimate.cement, 2)} {t.bags},{" "}
+              {t.cost} = {formatCurrency(estimate.cementCost)}
+            </b>
+          </p>
 
-        <p>
-          <b>
-            {t.doorWindow} = {formatCurrency(estimate.door)}
-          </b>
-        </p>
+          <p>
+            <b>
+              {t.sandNeeded} = {formatNumber(Math.round(estimate.sand))}{" "}
+              {t.cft}, {t.cost} = {formatCurrency(estimate.sandCost)}
+            </b>
+          </p>
 
-        <p>
-          <b>
-            {t.electrical} = {formatCurrency(estimate.electrical)}
-          </b>
-        </p>
+          {houseType === "tinshade" &&
+            estimate.woodTin !== undefined && (
+              <p>
+                <b>
+                  {t.woodTin} = {formatCurrency(estimate.woodTin)}
+                </b>
+              </p>
+            )}
 
-        <p>
-          <b>
-            {t.paint} = {formatCurrency(estimate.paint)}
-          </b>
-        </p>
+          <p>
+            <b>
+              {t.labour} = {formatCurrency(estimate.labour)}
+            </b>
+          </p>
 
-        <p>
-          <b>
-            {t.hidden} = {formatCurrency(estimate.hidden)}
-          </b>
-        </p>
+          <h3 className="estimate-subtotal">
+            {t.materialTotal} = {formatCurrency(estimate.materialTotal)}
+          </h3>
 
-        <h3 className="estimate-subtotal">
-          {t.otherTotal} = {formatCurrency(estimate.otherTotal)}
-        </h3>
+          <hr />
 
-        <hr />
+          <h2 className="estimate-section-title green">
+            💼 {t.otherCost}
+          </h2>
 
-        <div className="grand-total-card">
-          <div className="shine-effect" aria-hidden="true" />
+          <p>
+            <b>
+              {t.doorWindow} = {formatCurrency(estimate.door)}
+            </b>
+          </p>
 
-          <div className="grand-total-title">
-            💰 {t.grandTotal}
+          <p>
+            <b>
+              {t.electrical} = {formatCurrency(estimate.electrical)}
+            </b>
+          </p>
+
+          <p>
+            <b>
+              {t.paint} = {formatCurrency(estimate.paint)}
+            </b>
+          </p>
+
+          <p>
+            <b>
+              {t.hidden} = {formatCurrency(estimate.hidden)}
+            </b>
+          </p>
+
+          <h3 className="estimate-subtotal">
+            {t.otherTotal} = {formatCurrency(estimate.otherTotal)}
+          </h3>
+
+          <hr />
+
+          <div className="grand-total-card">
+            <div className="shine-effect" aria-hidden="true" />
+
+            <div className="grand-total-title">
+              💰 {t.grandTotal}
+            </div>
+
+            <div className="grand-total-price">
+              {formatCurrency(estimate.grandTotal)}
+            </div>
           </div>
 
-          <div className="grand-total-price">
-            {formatCurrency(estimate.grandTotal)}
-          </div>
+          <p className="estimate-comment">📌 {t.comment}</p>
+        </section>
+
+        <div className="estimate-button-group">
+          <button
+            type="button"
+            className="estimate-action-button"
+            onClick={() => {
+              const story =
+                house.folder === "tinshade"
+                  ? "tin-shade"
+                  : house.folder;
+
+              const slug = (house.title || "house")
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "");
+
+              navigate(`/house/${story}/${slug}/${house.id}`);
+            }}
+          >
+            <span className="estimate-action-icon" aria-hidden="true">
+              🏠
+            </span>
+            <span className="estimate-action-label">
+              {translations[language].view3d}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="estimate-action-button"
+            onClick={() =>
+              navigate(
+                `/floorplan/${house.folder}/${house.complete}/${house.id}`
+              )
+            }
+          >
+            <span className="estimate-action-icon" aria-hidden="true">
+              📐
+            </span>
+            <span className="estimate-action-label">
+              {translations[language].view2d}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="estimate-action-button"
+            onClick={openVideo}
+          >
+            <span
+              className="estimate-action-icon"
+              aria-hidden="true"
+            >
+              🎥
+            </span>
+
+            <span className="estimate-action-label">
+              House Video
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="estimate-action-button"
+            onClick={() => {
+              const story =
+                house.folder === "tinshade"
+                  ? "tin-shade"
+                  : house.folder;
+
+              const slug = house.title
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "");
+
+              navigate(
+                `/engineering-services/${story}/${slug}/${house.id}`
+              );
+            }}
+          >
+            <span
+              className="estimate-action-icon"
+              aria-hidden="true"
+            >
+              👷
+            </span>
+
+            <span className="estimate-action-label">
+              Engineering Services
+            </span>
+          </button>
         </div>
 
-        <p className="estimate-comment">📌 {t.comment}</p>
-      </section>
-
-      <div className="estimate-button-group">
-        <button
-          type="button"
-          className="estimate-action-button"
-          onClick={() => {
-  const story =
-    house.folder === "tinshade"
-      ? "tin-shade"
-      : house.folder;
-
-  const slug = (house.title || "house")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-  navigate(`/house/${story}/${slug}/${house.id}`);
-}}
-        >
-          <span className="estimate-action-icon" aria-hidden="true">
-            🏠
-          </span>
-          <span className="estimate-action-label">
-            {translations[language].view3d}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="estimate-action-button"
-          onClick={() =>
-            navigate(
-              `/floorplan/${house.folder}/${house.complete}/${house.id}`
-            )
-          }
-        >
-          <span className="estimate-action-icon" aria-hidden="true">
-            📐
-          </span>
-          <span className="estimate-action-label">
-            {translations[language].view2d}
-          </span>
-        </button>
-<button
-  type="button"
-  className="estimate-action-button"
-  onClick={openVideo}
->
-  <span
-    className="estimate-action-icon"
-    aria-hidden="true"
-  >
-    🎥
-  </span>
-
-  <span className="estimate-action-label">
-    House Video
-  </span>
-</button>
-
-<button
-  type="button"
-  className="estimate-action-button"
-  onClick={() => {
-    const story =
-      house.folder === "tinshade"
-        ? "tin-shade"
-        : house.folder;
-
-    const slug = house.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
-    navigate(
-      `/engineering-services/${story}/${slug}/${house.id}`
-    );
-  }}
->
-  <span
-    className="estimate-action-icon"
-    aria-hidden="true"
-  >
-    👷
-  </span>
-
-  <span className="estimate-action-label">
-    Engineering Services
-  </span>
-</button>
-
-      </div>
-
-      <RelatedHouses
-        houseId={house.id}
-        language={language}
-      />
-
-    </main>
-  </>
-);
+        <RelatedHouses
+          houseId={house.id}
+          language={language}
+        />
+      </main>
+    </>
+  );
 }
 
 export default EstimatePage;
