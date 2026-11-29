@@ -129,74 +129,93 @@ const LUXURY = {
 
 // ===============================
 // HOUSE TYPE NORMALIZATION
+// Only the six exact Estimate
+// categories are allowed here.
+//
+// Design Style names such as:
+// Modern House
+// Small House
+// Duplex House
+// Luxury House
+// Budget House
+// Family House
+//
+// MUST NOT select a calculator.
 // ===============================
 
+export type EstimateHouseType =
+  | "rcc"
+  | "tinshade"
+  | "luxury";
+
 export function normalizeHouseType(
-  ...types: Array<string | null | undefined>
-): "rcc" | "tinshade" | "luxury" {
-  const normalizedTypes = types
-    .filter((type): type is string => typeof type === "string")
-    .map((type) =>
-      type
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "")
-    )
-    .filter(Boolean);
+  type?: string | null
+): EstimateHouseType {
+  const normalized = (type || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
 
-  // Luxury aliases:
-  // luxury
-  // Luxury House
-  // luxury-house
-  // luxury_house
-  // Luxury Villa
-  // 1 Tola Luxury
-  // 2 Tola Luxury House
-  if (
-    normalizedTypes.some((type) =>
-      type.includes("luxury")
-    )
-  ) {
-    return "luxury";
-  }
-
-  // Tin Shade aliases:
-  // tinshade
-  // Tin Shade
-  // tin-shade
-  // tin_shade
-  // Tin Shade House
-  // 1 Tola Tin Shade
-  // 2 Tola Tin Shade House
-  if (
-    normalizedTypes.some(
-      (type) =>
-        type.includes("tinshade") ||
-        type.includes("tinroof") ||
-        type.includes("metalroof")
-    )
-  ) {
+  // Tin Shade category only
+  if (normalized === "tinshade") {
     return "tinshade";
   }
 
-  // RCC aliases:
-  // rcc
-  // RCC House
-  // 1 Tola RCC
-  // 2 Tola RCC House
-  // 3 Tola RCC House
+  // Luxury category only
+  if (normalized === "luxury") {
+    return "luxury";
+  }
+
+  // Story categories use RCC
   if (
-    normalizedTypes.some(
-      (type) =>
-        type.includes("rcc") ||
-        type.includes("reinforcedcementconcrete")
-    )
+    normalized === "1story" ||
+    normalized === "2story" ||
+    normalized === "3story" ||
+    normalized === "4story"
   ) {
     return "rcc";
   }
 
-  // Preserve the previous default behavior.
+  // Safe default: RCC
+  // No Design Style name is checked here.
   return "rcc";
+}
+
+// ===============================
+// CATEGORY FLOOR COUNT
+// ===============================
+
+export function getEstimateFloorCount(
+  type?: string | null,
+  fallbackFloor = 1
+): number {
+  const normalized = (type || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+  switch (normalized) {
+    case "1story":
+      return 1;
+
+    case "2story":
+      return 2;
+
+    case "3story":
+      return 3;
+
+    case "4story":
+      return 4;
+
+    case "luxury":
+      return Math.max(1, Number(fallbackFloor) || 1);
+
+    case "tinshade":
+      return Math.max(1, Number(fallbackFloor) || 1);
+
+    default:
+      return Math.max(1, Number(fallbackFloor) || 1);
+  }
 }
 
 // ===============================
@@ -212,7 +231,7 @@ function kg(ton: number) {
 }
 
 // ===============================
-// MAIN
+// MAIN ESTIMATE CALCULATOR
 // ===============================
 
 export function calculateEstimate(
@@ -220,13 +239,15 @@ export function calculateEstimate(
   width: number,
   foundation: number,
   floor: number,
-  type: string = "rcc"
+  type: string = "1 Story"
 ) {
   const area = Math.ceil(length * width);
 
-  // Normalize all supported category names.
-  // Floor count is NOT part of category calculation.
+  // Calculator selection depends ONLY on
+  // the six supported houseType categories.
   const houseType = normalizeHouseType(type);
+
+  const safeFloor = Math.max(1, Number(floor) || 1);
 
   // ====================================
   // TIN SHADE
@@ -310,7 +331,7 @@ export function calculateEstimate(
   // ====================================
 
   if (houseType === "luxury") {
-    const totalArea = area * floor;
+    const totalArea = area * safeFloor;
 
     const ratio = totalArea / LUXURY.baseArea;
 
@@ -401,11 +422,11 @@ export function calculateEstimate(
   let cement = base.cement;
   let sand = base.sand;
 
-  if (floor > 1) {
-    rod += EXTRA.rod * (floor - 1);
-    brick += EXTRA.brick * (floor - 1);
-    cement += EXTRA.cement * (floor - 1);
-    sand += EXTRA.sand * (floor - 1);
+  if (safeFloor > 1) {
+    rod += EXTRA.rod * (safeFloor - 1);
+    brick += EXTRA.brick * (safeFloor - 1);
+    cement += EXTRA.cement * (safeFloor - 1);
+    sand += EXTRA.sand * (safeFloor - 1);
   }
 
   rod *= ratio;
@@ -425,33 +446,33 @@ export function calculateEstimate(
 
   const labour = round(
     area *
-      floor *
+      safeFloor *
       RCC.labourPerSft
   );
 
   const door = round(
     RCC.door *
-      floor *
+      safeFloor *
       ratio
   );
 
   const electrical = round(
     RCC.electrical *
-      floor *
+      safeFloor *
       ratio
   );
 
   const paint = round(
     (
       RCC.groundPaint +
-      Math.max(0, floor - 1) *
+      Math.max(0, safeFloor - 1) *
         RCC.upperPaint
     ) * ratio
   );
 
   const hidden = round(
     RCC.hidden *
-      (1 + (floor - 1) * 0.7) *
+      (1 + (safeFloor - 1) * 0.7) *
       ratio
   );
 

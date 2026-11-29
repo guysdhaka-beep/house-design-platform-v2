@@ -1,42 +1,61 @@
+
 const STORAGE_KEY = "house_views";
 
-type Views = {
-  [id: number]: number;
-};
+type Views = Record<number, number>;
 
-// সব View পড়বে
+// Read all views safely
 function getViews(): Views {
-  const data = localStorage.getItem(STORAGE_KEY);
+  try {
+    const data = localStorage.getItem(STORAGE_KEY);
 
-  if (!data) {
+    if (!data) return {};
+
+    const parsed = JSON.parse(data);
+
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
+      return {};
+    }
+
+    return parsed as Views;
+  } catch {
     return {};
   }
-
-  return JSON.parse(data);
 }
 
-// একটি House-এর View বাড়াবে
-export function incrementView(id: number) {
+// Increase a house view
+export function incrementView(id: number): void {
+  if (!Number.isFinite(id) || id <= 0) return;
+
   const views = getViews();
 
   views[id] = (views[id] || 0) + 1;
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(views));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(views));
+  } catch {
+    // Storage may be unavailable or full
+  }
 }
 
-// একটি House-এর View কত তা দিবে
+// Get one house view
 export function getView(id: number): number {
-  const views = getViews();
-
-  return views[id] || 0;
+  return getViews()[id] || 0;
 }
 
-// সব House-এর View দিবে
+// Get all house views
 export function getAllViews(): Views {
   return getViews();
 }
 
-// দরকার হলে সব View Reset করবে
-export function resetViews() {
-  localStorage.removeItem(STORAGE_KEY);
+// Reset all views
+export function resetViews(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }

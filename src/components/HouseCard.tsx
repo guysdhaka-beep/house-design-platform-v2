@@ -1,5 +1,7 @@
-import { memo } from "react";
+
+import { memo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+
 import "./HouseCard.css";
 
 import translations from "../data/translations";
@@ -18,13 +20,17 @@ function HouseCard({
   disableOpen = false,
 }: HouseCardProps) {
   const navigate = useNavigate();
-
   const t = translations[language];
 
-  const image3d = house.images[0]?.image || "";
+  const image3d = house.images?.[0]?.image || "";
 
-  function openHouse() {
-    getHouse(house.id).catch(() => {});
+  // Start background prefetch without delaying navigation.
+  const prefetchHouse = useCallback(() => {
+    void getHouse(house.id).catch(() => {});
+  }, [house.id]);
+
+  const openHouse = useCallback(() => {
+    prefetchHouse();
 
     const story =
       house.folder === "tinshade"
@@ -37,31 +43,51 @@ function HouseCard({
       .replace(/^-|-$/g, "");
 
     navigate(`/house/${story}/${slug}/${house.id}`);
-  }
+  }, [
+    house.id,
+    house.folder,
+    house.title,
+    navigate,
+    prefetchHouse,
+  ]);
 
-  function openFloorPlan(
-    e: React.MouseEvent<HTMLButtonElement>
-  ) {
-    e.stopPropagation();
+  const openFloorPlan = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
 
-    getHouse(house.id).catch(() => {});
+      prefetchHouse();
 
-    navigate(
-      `/floorplan/${house.folder}/${house.complete}/${house.id}`
-    );
-  }
+      navigate(
+        `/floorplan/${house.folder}/${house.complete}/${house.id}`
+      );
+    },
+    [
+      house.id,
+      house.folder,
+      house.complete,
+      navigate,
+      prefetchHouse,
+    ]
+  );
 
-  function openEstimate(
-    e: React.MouseEvent<HTMLButtonElement>
-  ) {
-    e.stopPropagation();
+  const openEstimate = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
 
-    getHouse(house.id).catch(() => {});
+      prefetchHouse();
 
-    navigate(
-      `/estimate/${house.folder}/${house.complete}/${house.id}`
-    );
-  }
+      navigate(
+        `/estimate/${house.folder}/${house.complete}/${house.id}`
+      );
+    },
+    [
+      house.id,
+      house.folder,
+      house.complete,
+      navigate,
+      prefetchHouse,
+    ]
+  );
 
   return (
     <div
@@ -69,15 +95,16 @@ function HouseCard({
       onClick={disableOpen ? undefined : openHouse}
     >
       <div className="house-image-wrapper">
-        <img
-          className="house-image"
-          src={image3d}
-          alt="House Design"
-          loading="lazy"
-          decoding="async"
-          fetchPriority="high"
-          draggable={false}
-        />
+        {image3d && (
+          <img
+            className="house-image"
+            src={image3d}
+            alt={`${house.title || "House"} 3D Design`}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+          />
+        )}
 
         <div className="house-area-badge">
           {house.length} × {house.width} {t.feet}

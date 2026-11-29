@@ -36,7 +36,7 @@ function Layout({
     lang: Language
   ) {
     setLanguage(lang);
-    localStorage.setItem("language", lang);
+  
     setShowLanguageSelector(false);
   }
 

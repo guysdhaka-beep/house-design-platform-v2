@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -20,13 +21,60 @@ type House = {
   width: number;
   foundation: number;
   complete: number;
-
   images: {
-    id: number;
+    id?: number;
     type: string;
     image: string;
   }[];
 };
+
+type CacheEntry = {
+  houses: House[];
+  time: number;
+};
+
+// Search cache: 60 seconds, maximum 50 queries
+const searchCache = new Map<string, CacheEntry>();
+
+const CACHE_DURATION = 60 * 1000;
+const MAX_CACHE_SIZE = 50;
+const DEBOUNCE_DELAY = 350;
+
+// Get cached results and refresh their position in the cache.
+function getCachedResults(query: string): House[] | null {
+  const cached = searchCache.get(query);
+
+  if (!cached) return null;
+
+  if (Date.now() - cached.time >= CACHE_DURATION) {
+    searchCache.delete(query);
+    return null;
+  }
+
+  // Move recently used query to the end.
+  searchCache.delete(query);
+  searchCache.set(query, cached);
+
+  return cached.houses;
+}
+
+// Save results and remove the oldest entry when necessary.
+function saveCachedResults(query: string, houses: House[]) {
+  searchCache.delete(query);
+
+  searchCache.set(query, {
+    houses,
+    time: Date.now(),
+  });
+
+  while (searchCache.size > MAX_CACHE_SIZE) {
+    const oldestKey = searchCache.keys().next().value;
+
+    if (oldestKey === undefined) break;
+
+    searchCache.delete(oldestKey);
+  }
+}
 
 export default function SearchBar({
   language,
@@ -35,48 +83,82 @@ export default function SearchBar({
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
-
-  const [results, setResults] = useState<
-    House[]
-  >([]);
-
-  const [loading, setLoading] =
-    useState(false);
+  const [results, setResults] = useState<House[]>([]);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const text = search.trim();
+    const text = search.trim().toLowerCase();
 
     if (!text) {
       setResults([]);
+      setLoading(false);
       return;
     }
 
-    const timer = setTimeout(async () => {
-      try {
-        setLoading(true);
+    // Check memory cache before making an API request.
+    const cachedResults = getCachedResults(text);
 
+    if (cachedResults !== null) {
+      setResults(cachedResults);
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    const controller = new AbortController();
+
+    // Avoid displaying results from the previous query.
+    setResults([]);
+    setLoading(true);
+
+    const timer = window.setTimeout(async () => {
+      try {
         const res = await fetch(
-          `${API}/houses/search?q=${encodeURIComponent(
-            text
-          )}`,
+          `${API}/houses/search?q=${encodeURIComponent(text)}`,
           {
-            cache: "no-store",
+            signal: controller.signal,
           }
         );
 
+        if (!res.ok) {
+          throw new Error(`Search failed: ${res.status}`);
+        }
+
         const data = await res.json();
 
-console.log("API =", data);
+        const houses: House[] = Array.isArray(data.houses)
+          ? data.houses
+          : Array.isArray(data)
+          ? data
+          : [];
 
-setResults(data.houses || data || []);
-      } catch (err) {
-        console.error(err);
+        if (!active) return;
+
+        // Cache only successful responses.
+        saveCachedResults(text, houses);
+
+        setResults(houses);
+      } catch (error) {
+        if (
+          active &&
+          error instanceof Error &&
+          error.name !== "AbortError"
+        ) {
+          setResults([]);
+          console.error("Search error:", error);
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
-    }, 250);
+    }, DEBOUNCE_DELAY);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [search]);
 
   function openHouse(house: House) {
@@ -92,9 +174,7 @@ setResults(data.houses || data || []);
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
 
-    navigate(
-      `/house/${story}/${slug}/${house.id}`
-    );
+    navigate(`/house/${story}/${slug}/${house.id}`);
   }
 
   const placeholder =
@@ -119,13 +199,21 @@ setResults(data.houses || data || []);
       ? "No se encontró ninguna casa"
       : "No house found";
 
-      console.log("Results =", results);
-console.log("Length =", results.length);
+  const loadingText =
+    language === "bn"
+      ? "লোড হচ্ছে..."
+      : language === "hi"
+      ? "लोड हो रहा है..."
+      : language === "ar"
+      ? "جارٍ التحميل..."
+      : language === "es"
+      ? "Cargando..."
+      : "Loading...";
 
   return (
-        <div
+    <div
       style={{
-        width: compact ? "100%" : "100%",
+        width: "100%",
         maxWidth: compact ? "100%" : "720px",
         margin: compact ? "0" : "25px auto",
         position: "relative",
@@ -136,15 +224,14 @@ console.log("Length =", results.length);
         onChange={(e) => setSearch(e.target.value)}
         placeholder={placeholder}
         type="text"
+        autoComplete="off"
         style={{
           width: "100%",
           height: compact ? "42px" : "56px",
           padding: compact ? "0 14px" : "0 18px",
           background: compact ? "transparent" : "#0f0f0f",
           color: "#fff",
-          border: compact
-            ? "none"
-            : "2px solid #3b82f6",
+          border: compact ? "none" : "2px solid #3b82f6",
           borderRadius: compact ? "0" : "12px",
           outline: "none",
           fontSize: compact ? "15px" : "16px",
@@ -166,8 +253,7 @@ console.log("Length =", results.length);
             maxHeight: "420px",
             overflowY: "auto",
             zIndex: 99999,
-            boxShadow:
-              "0 15px 35px rgba(0,0,0,.45)",
+            boxShadow: "0 15px 35px rgba(0,0,0,.45)",
           }}
         >
           {loading ? (
@@ -179,15 +265,7 @@ console.log("Length =", results.length);
                 fontWeight: 600,
               }}
             >
-              {language === "bn"
-                ? "লোড হচ্ছে..."
-                : language === "hi"
-                ? "लोड हो रहा है..."
-                : language === "ar"
-                ? "جارٍ التحميل..."
-                : language === "es"
-                ? "Cargando..."
-                : "Loading..."}
+              {loadingText}
             </div>
           ) : results.length === 0 ? (
             <div
@@ -202,7 +280,7 @@ console.log("Length =", results.length);
           ) : (
             results.map((house) => {
               const image3d =
-                house.images.find(
+                house.images?.find(
                   (img) => img.type === "3d"
                 )?.image || "";
 
@@ -220,25 +298,26 @@ console.log("Length =", results.length);
                       "1px solid rgba(255,255,255,.06)",
                   }}
                 >
-                  <img
-                    src={image3d}
-                    alt={house.title}
-                    style={{
-                      width: "88px",
-                      height: "66px",
-                      objectFit: "cover",
-                      borderRadius: "8px",
-                      border:
-                        "1px solid #3b82f6",
-                      flexShrink: 0,
-                    }}
-                  />
+                  {image3d && (
+                    <img
+                      src={image3d}
+                      alt={house.title}
+                      loading="lazy"
+                      decoding="async"
+                      width="88"
+                      height="66"
+                      style={{
+                        width: "88px",
+                        height: "66px",
+                        objectFit: "cover",
+                        borderRadius: "8px",
+                        border: "1px solid #3b82f6",
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
 
-                  <div
-                    style={{
-                      flex: 1,
-                    }}
-                  >
+                  <div style={{ flex: 1 }}>
                     <div
                       style={{
                         color: "#fff",

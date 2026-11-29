@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
@@ -6,14 +7,14 @@ import {
   useLocation,
 } from "react-router-dom";
 
-import { getHouse, saveHouse } from "../data/houseCache";
+import { getHouse } from "../data/houseCache";
 import RelatedHouses from "../components/RelatedHouses";
 
 import "../styles/video-page.css";
 import "../styles/house-details.css";
 
 function VideoPage() {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,29 +27,38 @@ function VideoPage() {
       | "ar"
       | "es") || "bn";
 
+  const numericId = Number(id);
+
   const [house, setHouse] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showDetails, setShowDetails] = useState(false);
+
+  // ==========================================
+  // LOAD HOUSE
+  // ==========================================
 
   useEffect(() => {
     let ignore = false;
 
     async function loadHouse() {
+      if (!Number.isInteger(numericId) || numericId <= 0) {
+        setHouse(null);
+        setLoading(false);
+        return;
+      }
+
       try {
-        const data = await getHouse(Number(id));
+        setLoading(true);
+        setHouse(null);
 
-        if (!ignore) {
-          if (data) {
-            saveHouse(data);
-            setHouse(data);
-          } else {
-            setHouse(null);
-          }
-        }
+        const data = await getHouse(numericId);
+
+        if (ignore) return;
+
+        setHouse(data || null);
       } catch (error) {
-        console.error(error);
-
         if (!ignore) {
+          console.error("Failed to load house:", error);
           setHouse(null);
         }
       } finally {
@@ -58,12 +68,16 @@ function VideoPage() {
       }
     }
 
-    loadHouse();
+    void loadHouse();
 
     return () => {
       ignore = true;
     };
-  }, [id]);
+  }, [numericId]);
+
+  // ==========================================
+  // LOADING
+  // ==========================================
 
   if (loading) {
     return (
@@ -73,6 +87,10 @@ function VideoPage() {
     );
   }
 
+  // ==========================================
+  // HOUSE NOT FOUND
+  // ==========================================
+
   if (!house) {
     return (
       <div className="video-error">
@@ -80,8 +98,10 @@ function VideoPage() {
       </div>
     );
   }
-console.log("HOUSE:", house);
-  console.log("VIDEO URL:", house.videoUrl);
+
+  // ==========================================
+  // SEO
+  // ==========================================
 
   const image3d =
     house.images?.find(
@@ -97,6 +117,10 @@ console.log("HOUSE:", house);
     `Watch ${house.title} house walkthrough video.`;
 
   const canonical = `https://housedgn.com${location.pathname}`;
+
+  // ==========================================
+  // HOUSE ROUTES
+  // ==========================================
 
   function getStory() {
     return house.folder === "tinshade"
@@ -128,6 +152,16 @@ console.log("HOUSE:", house);
       `/estimate/${house.folder}/${house.complete}/${house.id}`
     );
   }
+
+  function openEngineeringServices() {
+    navigate(
+      `/engineering-services/${getStory()}/${getSlug()}/${house.id}`
+    );
+  }
+
+  // ==========================================
+  // UI
+  // ==========================================
 
   return (
     <>
@@ -192,52 +226,54 @@ console.log("HOUSE:", house);
 
       <main className="video-page">
         <div className="video-wrapper">
-  {house.videoUrl ? (
-    <div
-      style={{
-        width: "100%",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <video
-  className="video-player"
-  src={house.videoUrl}
-  controls
-  controlsList="nodownload noplaybackrate noremoteplayback"
-  disablePictureInPicture
-  disableRemotePlayback
-  autoPlay
-  muted
-  loop
-  playsInline
-  preload="metadata"
-  onContextMenu={(e) => e.preventDefault()}
-  style={{
-    width: "100%",
-    maxWidth: "540px",
-    aspectRatio: "4 / 5",
-    objectFit: "cover",
-    borderRadius: "16px",
-    background: "#000",
-    userSelect: "none",
-  }}
-/>
-    </div>
-  ) : (
-    <div className="video-empty">
-      <h2>🎥 Video Coming Soon</h2>
-      <p>This house walkthrough video is being prepared.</p>
-    </div>
-  )}
-</div>
+          {house.videoUrl ? (
+            <div
+              style={{
+                width: "100%",
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <video
+                className="video-player"
+                src={house.videoUrl}
+                controls
+                controlsList="nodownload noplaybackrate noremoteplayback"
+                disablePictureInPicture
+                disableRemotePlayback
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                onContextMenu={(e) => e.preventDefault()}
+                style={{
+                  width: "100%",
+                  maxWidth: "540px",
+                  aspectRatio: "4 / 5",
+                  objectFit: "cover",
+                  borderRadius: "16px",
+                  background: "#000",
+                  userSelect: "none",
+                }}
+              />
+            </div>
+          ) : (
+            <div className="video-empty">
+              <h2>🎥 Video Coming Soon</h2>
+              <p>
+                This house walkthrough video is being prepared.
+              </p>
+            </div>
+          )}
+        </div>
 
         <button
           type="button"
           className="house-details-button"
           onClick={() =>
-            setShowDetails(!showDetails)
+            setShowDetails((previous) => !previous)
           }
         >
           {showDetails
@@ -389,37 +425,22 @@ console.log("HOUSE:", house);
             </span>
           </button>
 
-<button
-  type="button"
-  className="estimate-action-button"
-  onClick={() => {
-    const story =
-      house.folder === "tinshade"
-        ? "tin-shade"
-        : house.folder;
+          <button
+            type="button"
+            className="estimate-action-button"
+            onClick={openEngineeringServices}
+          >
+            <span
+              className="estimate-action-icon"
+              aria-hidden="true"
+            >
+              👷
+            </span>
 
-    const slug = house.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
-    navigate(
-      `/engineering-services/${story}/${slug}/${house.id}`
-    );
-  }}
->
-  <span
-    className="estimate-action-icon"
-    aria-hidden="true"
-  >
-    👷
-  </span>
-
-  <span className="estimate-action-label">
-    Engineering Services
-  </span>
-</button>
-
+            <span className="estimate-action-label">
+              Engineering Services
+            </span>
+          </button>
         </div>
 
         <RelatedHouses

@@ -6,10 +6,11 @@ import translations from "../data/translations";
 import {
   calculateEstimate,
   normalizeHouseType,
+  getEstimateFloorCount,
 } from "../data/calculateEstimate";
 import { currency } from "../data/currency";
 
-import { getHouse, saveHouse } from "../data/houseCache";
+import { getHouse } from "../data/houseCache";
 import { Helmet } from "react-helmet-async";
 import RelatedHouses from "../components/RelatedHouses";
 
@@ -21,17 +22,37 @@ type Language = keyof typeof translations;
 type House = {
   id: number;
   title: string;
+
+  // Estimate Category:
+  // 1 Story, 2 Story, 3 Story, 4 Story, Luxury, Tin Shade
   houseType: string;
+
+  // Used for existing routes/navigation only.
+  // Never used to select an estimate calculator.
   folder: string;
+
+  // Design Style is only for SEO.
+  // It must never affect estimate calculation.
+  designStyle?: string;
+  houseStyle?: string;
+  style?: string;
+
   length: number;
   width: number;
   foundation: number;
   complete: number;
   isFeatured: boolean;
+
   images: {
     id: number;
     type: string;
     image: string;
+    imageTitle?: string;
+    altText?: string;
+    caption?: string;
+    description?: string;
+    fileName?: string;
+    keywords?: string[];
   }[];
 };
 
@@ -269,6 +290,33 @@ const localeByLanguage: Record<Language, string> = {
   es: "es-ES",
 };
 
+// ===============================
+// DESIGN STYLE FOR SEO ONLY
+// ===============================
+
+function getDesignStyle(house: House | null): string {
+  if (!house) {
+    return "";
+  }
+
+  const possibleStyles = [
+    house.designStyle,
+    house.houseStyle,
+    house.style,
+  ];
+
+  return (
+    possibleStyles.find(
+      (value): value is string =>
+        typeof value === "string" && value.trim().length > 0
+    )?.trim() || ""
+  );
+}
+
+// ===============================
+// COMPONENT
+// ===============================
+
 function EstimatePage({ language }: EstimatePageProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -282,91 +330,161 @@ function EstimatePage({ language }: EstimatePageProps) {
   const currentCurrency = currency[language];
   const numericId = Number(id);
 
-  // Detect category using both houseType and folder.
-  // Floor count remains separate in house.complete.
+  // ====================================
+  // ESTIMATE CATEGORY
+  // ====================================
+  // Only house.houseType is used.
+  //
+  // Allowed values:
+  // 1 Story
+  // 2 Story
+  // 3 Story
+  // 4 Story
+  // Luxury
+  // Tin Shade
+  //
+  // folder and Design Style are NOT used.
+
   const houseType = normalizeHouseType(
-    house?.houseType,
-    house?.folder
+    house?.houseType
   );
 
-  useEffect(() => {
-    let ignore = false;
+  // ====================================
+  // CATEGORY FLOOR COUNT
+  // ====================================
 
-    setLoading(true);
-    setHouse(null);
+  const estimateFloor = getEstimateFloorCount(
+    house?.houseType,
+    house?.complete ?? 1
+  );
 
-    async function loadHouse() {
-      if (!id || !Number.isFinite(numericId) || numericId <= 0) {
-        if (!ignore) {
-          setHouse(null);
-          setLoading(false);
-        }
-        return;
-      }
+  // ====================================
+// LOAD HOUSE
+// ====================================
 
-      try {
-        const houseData = await getHouse(numericId);
+useEffect(() => {
+  let ignore = false;
 
-        if (ignore) {
-          return;
-        }
-
-        if (houseData) {
-          saveHouse(houseData);
-          setHouse(houseData as House);
-        } else {
-          setHouse(null);
-        }
-      } catch (error) {
-        if (!ignore) {
-          console.error("Failed to load house:", error);
-          setHouse(null);
-        }
-      } finally {
-        if (!ignore) {
-          setLoading(false);
-        }
-      }
+  async function loadHouse() {
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+      setHouse(null);
+      setLoading(false);
+      return;
     }
 
-    void loadHouse();
+    try {
+      setLoading(true);
+      setHouse(null);
 
-    return () => {
-      ignore = true;
-    };
-  }, [id, numericId]);
+      const houseData = await getHouse(numericId);
 
-  const image3dInfo: any =
-    house?.images?.find((img: any) => img.type === "3d");
+      if (ignore) return;
 
-  const image3d =
-    image3dInfo?.image || "";
+      if (houseData) {
+        setHouse(houseData as House);
+      } else {
+        setHouse(null);
+      }
+    } catch (error) {
+      if (!ignore) {
+        console.error("Failed to load house:", error);
+        setHouse(null);
+      }
+    } finally {
+      if (!ignore) {
+        setLoading(false);
+      }
+    }
+  }
+
+  void loadHouse();
+
+  return () => {
+    ignore = true;
+  };
+}, [numericId]);
+
+  // ====================================
+  // HOUSE IMAGE
+  // ====================================
+
+  const image3dInfo = house?.images?.find(
+    (img) => img.type === "3d"
+  );
+
+  const image3d = image3dInfo?.image || "";
+
+  // ====================================
+  // DESIGN STYLE
+  // SEO ONLY
+  // ====================================
+
+  const designStyle = getDesignStyle(house);
+
+  // ====================================
+  // SEO TITLE
+  // ====================================
 
   const pageTitle =
     image3dInfo?.imageTitle ||
     house?.title ||
-    "House Estimate";
+    (designStyle
+      ? `${designStyle} - House Estimate`
+      : "House Estimate");
+
+  // ====================================
+  // SEO ALT TEXT
+  // ====================================
 
   const imageAlt =
     image3dInfo?.altText ||
-    house?.title ||
-    "";
+    (house?.title
+      ? `${house.title}${designStyle ? ` - ${designStyle}` : ""}`
+      : designStyle);
+
+  // ====================================
+  // SEO DESCRIPTION
+  // ====================================
 
   const metaDescription =
     image3dInfo?.description ||
     imageAlt ||
     pageTitle;
 
-  const imageKeywords =
-    image3dInfo?.keywords || [];
+  // ====================================
+  // SEO KEYWORDS
+  // ====================================
 
-  const keywords =
-    imageKeywords.length > 0
-      ? imageKeywords.join(", ")
-      : "house estimate, construction cost, building estimate";
+  const imageKeywords = image3dInfo?.keywords || [];
+
+  const defaultKeywords = [
+    "house estimate",
+    "construction cost",
+    "building estimate",
+  ];
+
+  const keywords = Array.from(
+    new Set([
+      ...imageKeywords,
+      ...(designStyle ? [designStyle] : []),
+      ...defaultKeywords,
+    ])
+  ).join(", ");
+
+  // ====================================
+  // CANONICAL URL
+  // ====================================
 
   const canonicalUrl =
     `https://housedgn.com${location.pathname}`;
+
+  // ====================================
+  // CALCULATE ESTIMATE
+  // ====================================
+  // Category comes only from house.houseType.
+  // Story floor count comes from the category.
+  // Luxury uses house.complete as its floor count.
+  // Tin Shade keeps its existing calculation formula.
 
   const estimate = useMemo(() => {
     if (!house) {
@@ -377,10 +495,14 @@ function EstimatePage({ language }: EstimatePageProps) {
       house.length,
       house.width,
       house.foundation,
-      house.complete,
-      houseType
+      estimateFloor,
+      house.houseType
     );
-  }, [house, houseType]);
+  }, [house, estimateFloor]);
+
+  // ====================================
+  // NUMBER FORMAT
+  // ====================================
 
   const formatNumber = (
     value: number,
@@ -391,21 +513,9 @@ function EstimatePage({ language }: EstimatePageProps) {
     }).format(Number.isFinite(value) ? value : 0);
   };
 
-  function openVideo() {
-    if (!house) return;
-
-    const story =
-      house.folder === "tinshade"
-        ? "tin-shade"
-        : house.folder;
-
-    const slug = (house.title || "house")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-
-    navigate(`/video/${story}/${slug}/${house.id}`);
-  }
+  // ====================================
+  // CURRENCY FORMAT
+  // ====================================
 
   const formatCurrency = (bdtAmount: number): string => {
     const convertedAmount = bdtAmount / currentCurrency.rate;
@@ -415,12 +525,60 @@ function EstimatePage({ language }: EstimatePageProps) {
       {
         maximumFractionDigits: 0,
       }
-    ).format(Number.isFinite(convertedAmount) ? convertedAmount : 0);
+    ).format(
+      Number.isFinite(convertedAmount) ? convertedAmount : 0
+    );
 
     return language === "bn"
       ? `${formattedAmount} ${currentCurrency.name}`
       : `${currentCurrency.symbol}${formattedAmount}`;
   };
+
+  // ====================================
+  // HOUSE STORY FOR ROUTES
+  // ====================================
+  // Existing folder-based routes are preserved.
+  // folder does not affect estimate calculation.
+
+  function getHouseStory(): string {
+    if (!house) {
+      return "";
+    }
+
+    return house.folder === "tinshade"
+      ? "tin-shade"
+      : house.folder;
+  }
+
+  // ====================================
+  // HOUSE SLUG
+  // ====================================
+
+  function getHouseSlug(): string {
+    return (house?.title || "house")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  // ====================================
+  // OPEN VIDEO
+  // ====================================
+
+  function openVideo() {
+    if (!house) {
+      return;
+    }
+
+    const story = getHouseStory();
+    const slug = getHouseSlug();
+
+    navigate(`/video/${story}/${slug}/${house.id}`);
+  }
+
+  // ====================================
+  // LOADING
+  // ====================================
 
   if (loading) {
     return (
@@ -430,10 +588,17 @@ function EstimatePage({ language }: EstimatePageProps) {
       >
         <div className="estimate-home-button">
         </div>
-        <h2 className="estimate-title">{t.loading}</h2>
+
+        <h2 className="estimate-title">
+          {t.loading}
+        </h2>
       </main>
     );
   }
+
+  // ====================================
+  // HOUSE NOT FOUND
+  // ====================================
 
   if (!house || !estimate) {
     return (
@@ -443,13 +608,24 @@ function EstimatePage({ language }: EstimatePageProps) {
       >
         <div className="estimate-home-button">
         </div>
-        <h2 className="estimate-title">{t.houseNotFound}</h2>
+
+        <h2 className="estimate-title">
+          {t.houseNotFound}
+        </h2>
       </main>
     );
   }
 
+  // ====================================
+  // AREA
+  // ====================================
+
   const area = estimate.area;
-  const totalArea = area * house.complete;
+  const totalArea = area * estimateFloor;
+
+  // ====================================
+  // HOUSE COST TEXT
+  // ====================================
 
   const houseCostText =
     houseType === "luxury"
@@ -457,6 +633,17 @@ function EstimatePage({ language }: EstimatePageProps) {
       : houseType === "tinshade"
         ? t.tinshadeHouseCost
         : t.houseCost;
+
+  // ====================================
+  // ROUTE STORY
+  // ====================================
+
+  const story = getHouseStory();
+  const slug = getHouseSlug();
+
+  // ====================================
+  // RENDER
+  // ====================================
 
   return (
     <>
@@ -532,6 +719,7 @@ function EstimatePage({ language }: EstimatePageProps) {
             image: image3d,
             url: canonicalUrl,
             keywords,
+            category: designStyle || undefined,
           })}
         </script>
       </Helmet>
@@ -543,21 +731,26 @@ function EstimatePage({ language }: EstimatePageProps) {
         <div className="estimate-home-button">
         </div>
 
-        <h1 className="estimate-title">💰 {t.estimate}</h1>
+        <h1 className="estimate-title">
+          💰 {t.estimate}
+        </h1>
 
         <section className="estimate-card">
-          <p>🏠 {houseCostText}</p>
+          <p>
+            🏠 {houseCostText}
+          </p>
 
           <p>
             <b>
-              {formatNumber(house.length)} × {formatNumber(house.width)}{" "}
+              {formatNumber(house.length)} ×{" "}
+              {formatNumber(house.width)}{" "}
               {t.feet} = {formatNumber(area)} SFT
             </b>
           </p>
 
           <p>
             <b>
-              {formatNumber(house.complete)} {t.floor} ={" "}
+              {formatNumber(estimateFloor)} {t.floor} ={" "}
               {formatNumber(totalArea)} SFT {t.totalFloorArea}
             </b>
           </p>
@@ -565,7 +758,10 @@ function EstimatePage({ language }: EstimatePageProps) {
           {houseType !== "tinshade" && (
             <p>
               <b>
-                {t.foundationInfo(house.foundation, house.complete)}
+                {t.foundationInfo(
+                  house.foundation,
+                  estimateFloor
+                )}
               </b>
             </p>
           )}
@@ -576,30 +772,42 @@ function EstimatePage({ language }: EstimatePageProps) {
 
           <p>
             <b>
-              {t.rodNeeded} = {formatNumber(estimate.rod, 2)} {t.ton} (
-              {formatNumber(Math.round(estimate.rodKg ?? estimate.rod * 1000))}{" "}
-              {t.kg}), {t.cost} = {formatCurrency(estimate.rodCost)}
+              {t.rodNeeded} ={" "}
+              {formatNumber(estimate.rod, 2)} {t.ton} (
+              {formatNumber(
+                Math.round(
+                  estimate.rodKg ?? estimate.rod * 1000
+                )
+              )}{" "}
+              {t.kg}), {t.cost} ={" "}
+              {formatCurrency(estimate.rodCost)}
             </b>
           </p>
 
           <p>
             <b>
-              {t.brickNeeded} = {formatNumber(Math.round(estimate.brick))}{" "}
-              {t.pieces}, {t.cost} = {formatCurrency(estimate.brickCost)}
+              {t.brickNeeded} ={" "}
+              {formatNumber(Math.round(estimate.brick))}{" "}
+              {t.pieces}, {t.cost} ={" "}
+              {formatCurrency(estimate.brickCost)}
             </b>
           </p>
 
           <p>
             <b>
-              {t.cementNeeded} = {formatNumber(estimate.cement, 2)} {t.bags},{" "}
-              {t.cost} = {formatCurrency(estimate.cementCost)}
+              {t.cementNeeded} ={" "}
+              {formatNumber(estimate.cement, 2)} {t.bags},{" "}
+              {t.cost} ={" "}
+              {formatCurrency(estimate.cementCost)}
             </b>
           </p>
 
           <p>
             <b>
-              {t.sandNeeded} = {formatNumber(Math.round(estimate.sand))}{" "}
-              {t.cft}, {t.cost} = {formatCurrency(estimate.sandCost)}
+              {t.sandNeeded} ={" "}
+              {formatNumber(Math.round(estimate.sand))}{" "}
+              {t.cft}, {t.cost} ={" "}
+              {formatCurrency(estimate.sandCost)}
             </b>
           </p>
 
@@ -607,19 +815,22 @@ function EstimatePage({ language }: EstimatePageProps) {
             estimate.woodTin !== undefined && (
               <p>
                 <b>
-                  {t.woodTin} = {formatCurrency(estimate.woodTin)}
+                  {t.woodTin} ={" "}
+                  {formatCurrency(estimate.woodTin)}
                 </b>
               </p>
             )}
 
           <p>
             <b>
-              {t.labour} = {formatCurrency(estimate.labour)}
+              {t.labour} ={" "}
+              {formatCurrency(estimate.labour)}
             </b>
           </p>
 
           <h3 className="estimate-subtotal">
-            {t.materialTotal} = {formatCurrency(estimate.materialTotal)}
+            {t.materialTotal} ={" "}
+            {formatCurrency(estimate.materialTotal)}
           </h3>
 
           <hr />
@@ -630,36 +841,44 @@ function EstimatePage({ language }: EstimatePageProps) {
 
           <p>
             <b>
-              {t.doorWindow} = {formatCurrency(estimate.door)}
+              {t.doorWindow} ={" "}
+              {formatCurrency(estimate.door)}
             </b>
           </p>
 
           <p>
             <b>
-              {t.electrical} = {formatCurrency(estimate.electrical)}
+              {t.electrical} ={" "}
+              {formatCurrency(estimate.electrical)}
             </b>
           </p>
 
           <p>
             <b>
-              {t.paint} = {formatCurrency(estimate.paint)}
+              {t.paint} ={" "}
+              {formatCurrency(estimate.paint)}
             </b>
           </p>
 
           <p>
             <b>
-              {t.hidden} = {formatCurrency(estimate.hidden)}
+              {t.hidden} ={" "}
+              {formatCurrency(estimate.hidden)}
             </b>
           </p>
 
           <h3 className="estimate-subtotal">
-            {t.otherTotal} = {formatCurrency(estimate.otherTotal)}
+            {t.otherTotal} ={" "}
+            {formatCurrency(estimate.otherTotal)}
           </h3>
 
           <hr />
 
           <div className="grand-total-card">
-            <div className="shine-effect" aria-hidden="true" />
+            <div
+              className="shine-effect"
+              aria-hidden="true"
+            />
 
             <div className="grand-total-title">
               💰 {t.grandTotal}
@@ -670,30 +889,32 @@ function EstimatePage({ language }: EstimatePageProps) {
             </div>
           </div>
 
-          <p className="estimate-comment">📌 {t.comment}</p>
+          <p className="estimate-comment">
+            📌 {t.comment}
+          </p>
         </section>
+
+        {/* ==================================
+            ACTION BUTTONS
+        ================================== */}
 
         <div className="estimate-button-group">
           <button
             type="button"
             className="estimate-action-button"
             onClick={() => {
-              const story =
-                house.folder === "tinshade"
-                  ? "tin-shade"
-                  : house.folder;
-
-              const slug = (house.title || "house")
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "-")
-                .replace(/^-|-$/g, "");
-
-              navigate(`/house/${story}/${slug}/${house.id}`);
+              navigate(
+                `/house/${story}/${slug}/${house.id}`
+              );
             }}
           >
-            <span className="estimate-action-icon" aria-hidden="true">
+            <span
+              className="estimate-action-icon"
+              aria-hidden="true"
+            >
               🏠
             </span>
+
             <span className="estimate-action-label">
               {translations[language].view3d}
             </span>
@@ -708,9 +929,13 @@ function EstimatePage({ language }: EstimatePageProps) {
               )
             }
           >
-            <span className="estimate-action-icon" aria-hidden="true">
+            <span
+              className="estimate-action-icon"
+              aria-hidden="true"
+            >
               📐
             </span>
+
             <span className="estimate-action-label">
               {translations[language].view2d}
             </span>
@@ -737,16 +962,6 @@ function EstimatePage({ language }: EstimatePageProps) {
             type="button"
             className="estimate-action-button"
             onClick={() => {
-              const story =
-                house.folder === "tinshade"
-                  ? "tin-shade"
-                  : house.folder;
-
-              const slug = house.title
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "-")
-                .replace(/^-|-$/g, "");
-
               navigate(
                 `/engineering-services/${story}/${slug}/${house.id}`
               );
@@ -764,6 +979,10 @@ function EstimatePage({ language }: EstimatePageProps) {
             </span>
           </button>
         </div>
+
+        {/* ==================================
+            RELATED HOUSES
+        ================================== */}
 
         <RelatedHouses
           houseId={house.id}
