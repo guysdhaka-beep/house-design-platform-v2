@@ -1,110 +1,133 @@
 export default function PrivacyPolicyPage() {
   return (
-  <div className="policy-content">
-    
+    <div className="policy-content">
       <h1>Privacy Policy</h1>
 
-      <p>Last Updated: October 25, 2026</p>
+      <p><strong>Effective Date:</strong> November 30, 2026</p>
+      <p><strong>Last Updated:</strong> November 30, 2026</p>
 
       <p>
-        Welcome to House Design & Cost. Your privacy is important to us.
-        This Privacy Policy explains how we collect, use, and protect your
-        information when you use our website.
+        House Design & Cost ("we", "our", or "us") respects your privacy.
+        This Privacy Policy explains how our website and Android application
+        collect, use, and protect your information when you use our services.
+        By using House Design & Cost, you agree to this Privacy Policy.
       </p>
 
       <h2>1. Information We Collect</h2>
 
       <p>
-        We may collect non-personal information such as browser type,
-        operating system, device information, pages visited, and time spent
-        on our website.
+        We may collect limited information necessary to provide our services,
+        including:
       </p>
 
+      <ul>
+        <li>Device information (device model, operating system version).</li>
+        <li>App usage statistics and crash reports.</li>
+        <li>IP address and approximate location.</li>
+        <li>Browser information when using our website.</li>
+        <li>Name and email address only if you contact us.</li>
+      </ul>
+
       <p>
-        If you contact us, we may collect your name and email address.
+        We do not intentionally collect sensitive personal information such as
+        passwords, national ID numbers, banking information, or precise location.
       </p>
 
       <h2>2. How We Use Your Information</h2>
 
       <ul>
-        <li>Improve our website.</li>
-        <li>Provide construction cost calculations.</li>
-        <li>Improve user experience.</li>
-        <li>Respond to your questions.</li>
+        <li>Provide house design and construction cost estimation services.</li>
+        <li>Improve app performance and user experience.</li>
+        <li>Analyze usage statistics.</li>
+        <li>Fix bugs and technical issues.</li>
+        <li>Respond to customer inquiries.</li>
+        <li>Prevent abuse and protect our services.</li>
       </ul>
 
-      <h2>3. Cookies</h2>
+      <h2>3. Advertisements</h2>
 
       <p>
-        We use cookies to improve website functionality and provide a better
-        browsing experience.
+        Our app and website may display advertisements using Google AdMob or
+        Google AdSense. These services may collect device identifiers and usage
+        information to provide relevant ads and measure advertising performance.
       </p>
 
-      <h2>4. Google AdSense</h2>
+      <h2>4. Analytics</h2>
 
       <p>
-        We may use Google AdSense to display advertisements.
+        We may use Google Analytics or Firebase Analytics to understand how users
+        interact with our app and website so we can improve our services.
       </p>
+
+      <h2>5. Third-Party Services</h2>
+
+      <p>Our services may use trusted third-party providers including:</p>
+
+      <ul>
+        <li>Google Play Services</li>
+        <li>Firebase</li>
+        <li>Google AdMob</li>
+        <li>Google Analytics</li>
+      </ul>
 
       <p>
-        Google may use cookies to serve ads based on your previous visits to
-        this website or other websites.
+        These providers have their own privacy policies regarding the information
+        they collect and process.
       </p>
+
+      <h2>6. Data Sharing</h2>
 
       <p>
-        Google's advertising cookies enable it and its partners to serve ads
-        based on your visit to this site and/or other sites on the Internet.
+        We do not sell or rent your personal information to third parties.
+        Information may only be shared when:
       </p>
 
-      <p>
-        Users may opt out of personalized advertising by visiting Google's
-        Ads Settings.
-      </p>
-
-      <h2>5. Google Analytics</h2>
-
-      <p>
-        We may use Google Analytics to understand how visitors interact with
-        our website.
-      </p>
-
-      <h2>6. Third-Party Services</h2>
-
-      <p>
-        Our website may contain links to third-party websites. We are not
-        responsible for their privacy practices.
-      </p>
+      <ul>
+        <li>Required by law.</li>
+        <li>Necessary to provide our services.</li>
+        <li>Needed for analytics or advertising through trusted providers.</li>
+      </ul>
 
       <h2>7. Data Security</h2>
 
       <p>
-        We take reasonable measures to protect your information, but no
-        method of transmission over the Internet is 100% secure.
+        We implement reasonable technical and organizational measures to protect
+        your information. However, no method of electronic storage or Internet
+        transmission is completely secure.
       </p>
 
       <h2>8. Children's Privacy</h2>
 
       <p>
-        Our website is not intended for children under the age of 13.
+        House Design & Cost is not directed to children under the age of 13.
+        We do not knowingly collect personal information from children.
       </p>
 
-      <h2>9. Changes to This Policy</h2>
+      <h2>9. Your Rights</h2>
 
       <p>
-        We may update this Privacy Policy from time to time.
+        Depending on your location, you may have the right to request access,
+        correction, or deletion of your personal information by contacting us.
       </p>
 
-      <h2>10. Contact Us</h2>
+      <h2>10. Changes to This Privacy Policy</h2>
 
       <p>
-        If you have any questions regarding this Privacy Policy, please
-        contact us through our Contact page.
+        We may update this Privacy Policy from time to time. Any changes will be
+        posted on this page with a revised "Last Updated" date.
       </p>
 
-      <br />
+      <h2>11. Contact Us</h2>
 
       <p>
-        <strong>House Design & Cost</strong>
+        If you have any questions about this Privacy Policy or your personal
+        information, please contact us:
+      </p>
+
+      <p>
+        <strong>House Design & Cost</strong><br />
+        Website: https://housedgn.com<br />
+        Email: engferduskhan@gmail.com
       </p>
     </div>
   );

@@ -1,25 +1,26 @@
 
 // ===============================
-// PRICE
+// MATERIAL PRICE
+// Same unit price for all categories
 // ===============================
 
 const PRICE = {
-  // RCC
+  // Common Material Rates
   rod: 92,
-  brick: 11.232,
-  cement: 510,
-  sand: 40.8,
+  brick: 13,
+  cement: 550,
+  sand: 60,
 
-  // Tin Shade
-  tinBrick: 11,
-  tinCement: 500,
-  tinSand: 40,
+  // Tin Shade compatibility
+  tinBrick: 13,
+  tinCement: 550,
+  tinSand: 60,
 
-  // Luxury
-  luxuryRod: 112.8,
-  luxuryBrick: 13.464,
-  luxuryCement: 612,
-  luxurySand: 48.96,
+  // Luxury compatibility
+  luxuryRod: 92,
+  luxuryBrick: 13,
+  luxuryCement: 550,
+  luxurySand: 60,
 };
 
 // ===============================
@@ -129,18 +130,6 @@ const LUXURY = {
 
 // ===============================
 // HOUSE TYPE NORMALIZATION
-// Only the six exact Estimate
-// categories are allowed here.
-//
-// Design Style names such as:
-// Modern House
-// Small House
-// Duplex House
-// Luxury House
-// Budget House
-// Family House
-//
-// MUST NOT select a calculator.
 // ===============================
 
 export type EstimateHouseType =
@@ -156,17 +145,14 @@ export function normalizeHouseType(
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
-  // Tin Shade category only
   if (normalized === "tinshade") {
     return "tinshade";
   }
 
-  // Luxury category only
   if (normalized === "luxury") {
     return "luxury";
   }
 
-  // Story categories use RCC
   if (
     normalized === "1story" ||
     normalized === "2story" ||
@@ -176,8 +162,6 @@ export function normalizeHouseType(
     return "rcc";
   }
 
-  // Safe default: RCC
-  // No Design Style name is checked here.
   return "rcc";
 }
 
@@ -243,8 +227,7 @@ export function calculateEstimate(
 ) {
   const area = Math.ceil(length * width);
 
-  // Calculator selection depends ONLY on
-  // the six supported houseType categories.
+  // Calculator selection depends ONLY on houseType.
   const houseType = normalizeHouseType(type);
 
   const safeFloor = Math.max(1, Number(floor) || 1);
@@ -350,11 +333,8 @@ export function calculateEstimate(
     const hidden = LUXURY.hidden * ratio;
 
     const rodCost = rodKg * PRICE.luxuryRod;
-
     const brickCost = brick * PRICE.luxuryBrick;
-
     const cementCost = cement * PRICE.luxuryCement;
-
     const sandCost = sand * PRICE.luxurySand;
 
     const materialTotal =
@@ -526,7 +506,6 @@ export function calculateEstimate(
     paint,
     hidden,
 
-    // Tin Shade এ থাকবে, RCC/Luxury এ undefined হবে
     woodTin: undefined,
 
     // Other Total
