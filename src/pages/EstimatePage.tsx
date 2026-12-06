@@ -985,9 +985,10 @@ useEffect(() => {
         ================================== */}
 
         <RelatedHouses
-          houseId={house.id}
-          language={language}
-        />
+  houseId={house.id}
+  language={language}
+  variant="estimate"
+/>
       </main>
     </>
   );

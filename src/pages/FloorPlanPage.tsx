@@ -501,6 +501,7 @@ function FloorPlanPage() {
           <RelatedHouses
             houseId={house.id}
             language={language}
+            variant="2d"
           />
         )}
 

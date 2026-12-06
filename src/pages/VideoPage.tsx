@@ -444,9 +444,10 @@ function VideoPage() {
         </div>
 
         <RelatedHouses
-          houseId={house.id}
-          language={language}
-        />
+  houseId={house.id}
+  language={language}
+  variant="video"
+/>
       </main>
     </>
   );

@@ -8,13 +8,17 @@ import type { House } from "../types/house";
 
 import "../styles/relatedHouses.css";
 
+type PageVariant = "3d" | "2d" | "video" | "estimate";
+
 type Props = {
   houseId: number;
   language: "bn" | "en" | "hi" | "ar" | "es";
+  variant?: PageVariant;
 };
 
 type RelatedResponse = {
   houses?: House[];
+  variant?: string;
 };
 
 const API =
@@ -27,30 +31,40 @@ type CacheEntry = {
   expiresAt: number;
 };
 
-const relatedCache = new Map<number, CacheEntry>();
-const pendingRequests = new Map<number, Promise<House[]>>();
+const relatedCache = new Map<string, CacheEntry>();
+
+const pendingRequests = new Map<
+  string,
+  Promise<House[]>
+>();
 
 async function getRelatedHouses(
-  houseId: number
+  houseId: number,
+  variant: PageVariant
 ): Promise<House[]> {
-  // Return fresh cached data.
-  const cached = relatedCache.get(houseId);
+  // Each house and page variant gets its own cache.
+  const cacheKey = `${houseId}-${variant}`;
+
+  const cached = relatedCache.get(cacheKey);
 
   if (cached && cached.expiresAt > Date.now()) {
     return cached.houses;
   }
 
-  // Reuse an existing request.
-  const existingRequest = pendingRequests.get(houseId);
+  // Reuse only the request for the same house and variant.
+  const existingRequest = pendingRequests.get(cacheKey);
 
   if (existingRequest) {
     return existingRequest;
   }
 
   const request = (async (): Promise<House[]> => {
-    const response = await fetch(`${API}/${houseId}`, {
-      cache: "force-cache",
-    });
+    const response = await fetch(
+      `${API}/${houseId}?variant=${variant}`,
+      {
+        cache: "force-cache",
+      }
+    );
 
     if (!response.ok) {
       throw new Error(
@@ -58,7 +72,8 @@ async function getRelatedHouses(
       );
     }
 
-    const data = (await response.json()) as RelatedResponse;
+    const data =
+      (await response.json()) as RelatedResponse;
 
     if (!Array.isArray(data.houses)) {
       throw new Error("Invalid related houses response");
@@ -66,7 +81,7 @@ async function getRelatedHouses(
 
     const houses = data.houses;
 
-    relatedCache.set(houseId, {
+    relatedCache.set(cacheKey, {
       houses,
       expiresAt: Date.now() + CACHE_TIME,
     });
@@ -74,25 +89,30 @@ async function getRelatedHouses(
     return houses;
   })();
 
-  pendingRequests.set(houseId, request);
+  pendingRequests.set(cacheKey, request);
 
   try {
     return await request;
   } finally {
-    if (pendingRequests.get(houseId) === request) {
-      pendingRequests.delete(houseId);
+    if (pendingRequests.get(cacheKey) === request) {
+      pendingRequests.delete(cacheKey);
     }
   }
 }
 
-function RelatedHouses({ houseId, language }: Props) {
-  // Show cached data immediately, even if expired.
+function RelatedHouses({
+  houseId,
+  language,
+  variant = "3d",
+}: Props) {
+  const cacheKey = `${houseId}-${variant}`;
+
   const [houses, setHouses] = useState<House[]>(
-    () => relatedCache.get(houseId)?.houses ?? []
+    () => relatedCache.get(cacheKey)?.houses ?? []
   );
 
   const [loading, setLoading] = useState(
-    () => !relatedCache.has(houseId)
+    () => !relatedCache.has(cacheKey)
   );
 
   const t = translations[language];
@@ -101,8 +121,9 @@ function RelatedHouses({ houseId, language }: Props) {
     let active = true;
 
     async function loadRelatedHouses() {
-      // Immediately show previously cached data.
-      const cached = relatedCache.get(houseId);
+      const currentCacheKey = `${houseId}-${variant}`;
+
+      const cached = relatedCache.get(currentCacheKey);
 
       if (cached) {
         setHouses(cached.houses);
@@ -113,15 +134,17 @@ function RelatedHouses({ houseId, language }: Props) {
       }
 
       try {
-        const data = await getRelatedHouses(houseId);
+        const data = await getRelatedHouses(
+          houseId,
+          variant
+        );
 
         if (active) {
           setHouses(data);
         }
       } catch (error) {
         if (active) {
-          // Keep previous cached data if available.
-          if (!relatedCache.has(houseId)) {
+          if (!relatedCache.has(currentCacheKey)) {
             setHouses([]);
           }
 
@@ -142,7 +165,7 @@ function RelatedHouses({ houseId, language }: Props) {
     return () => {
       active = false;
     };
-  }, [houseId]);
+  }, [houseId, variant]);
 
   if (loading || houses.length === 0) {
     return null;

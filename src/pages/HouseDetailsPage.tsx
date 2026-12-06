@@ -501,6 +501,7 @@ function HouseDetailsPage() {
           <RelatedHouses
             houseId={house.id}
             language={language}
+            variant="3d"
           />
         )}
       </main>
