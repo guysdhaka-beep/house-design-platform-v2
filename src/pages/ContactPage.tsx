@@ -1,10 +1,12 @@
+
 export default function ContactPage() {
   return (
     <div className="policy-content">
       <h1>Contact Us</h1>
 
       <p>
-        Thank you for visiting <strong>House Design & Cost</strong>.
+        Thank you for visiting{" "}
+        <strong>House Design & Cost / House Estimate</strong>.
       </p>
 
       <p>
@@ -39,14 +41,26 @@ export default function ContactPage() {
       <h2>Support</h2>
 
       <p>
-        If you experience any issues while using our website or construction
-        cost calculator, please let us know. We will do our best to assist you.
+        If you experience any issues while using our website,
+        House Design & Cost, or House Estimate app, please let us know.
+        We will do our best to assist you.
       </p>
 
-      <br />
+      <h2>Website</h2>
 
       <p>
-        <strong>House Design & Cost</strong>
+        <a
+          href="https://housedgn.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: "#4da3ff", textDecoration: "none" }}
+        >
+          https://housedgn.com
+        </a>
+      </p>
+
+      <p>
+        <strong>House Design & Cost / House Estimate</strong>
       </p>
     </div>
   );
